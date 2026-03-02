@@ -1,0 +1,121 @@
+import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { VideoGrid } from './VideoGrid';
+import { useMediasoup } from '../../hooks/videoConference/useMediasoup';
+
+interface ConferenceRoomProps {
+  displayName: string;
+  roomId: string;
+  onLeave: () => void;
+}
+
+const ConferenceRoom: React.FC<ConferenceRoomProps> = ({ displayName, roomId, onLeave }) => {
+  const [isVideoEnabled, setIsVideoEnabled] = useState(true);
+  const [isAudioEnabled, setIsAudioEnabled] = useState(true);
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const hasJoined = useRef(false);
+
+  const {
+    localStream,
+    remoteStreams,
+    participants,
+    isConnected,
+    playRemoteVideo,
+    joinConference,
+    hangUp,
+  } = useMediasoup({ displayName, roomId });
+
+  // Auto-join when component mounts
+  useEffect(() => {
+    if (hasJoined.current) return;
+    hasJoined.current = true;
+
+    joinConference().catch((err) => {
+      console.error('Failed to join conference:', err);
+      setJoinError(err instanceof Error ? err.message : 'Failed to join conference');
+    });
+  }, [joinConference]);
+
+  const handleToggleVideo = useCallback(() => {
+    if (localStream) {
+      const videoTrack = localStream.getVideoTracks()[0];
+      if (videoTrack) {
+        videoTrack.enabled = !videoTrack.enabled;
+        setIsVideoEnabled(videoTrack.enabled);
+      }
+    }
+  }, [localStream]);
+
+  const handleToggleAudio = useCallback(() => {
+    if (localStream) {
+      const audioTrack = localStream.getAudioTracks()[0];
+      if (audioTrack) {
+        audioTrack.enabled = !audioTrack.enabled;
+        setIsAudioEnabled(audioTrack.enabled);
+      }
+    }
+  }, [localStream]);
+
+  const handleHangUp = useCallback(async () => {
+    await hangUp();
+    onLeave();
+  }, [hangUp, onLeave]);
+
+  if (joinError) {
+    return (
+      <div className="h-[calc(100vh-64px)] bg-gray-900 flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-red-400 text-lg mb-4">{joinError}</p>
+          <button onClick={onLeave} className="px-4 py-2 bg-gray-700 text-white rounded hover:bg-gray-600">
+            Go Back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isConnected) {
+    return (
+      <div className="h-[calc(100vh-64px)] bg-gray-900 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
+          <p className="text-gray-400">Joining conference...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-[calc(100vh-64px)] bg-gray-900">
+      <div className="h-full flex flex-col">
+        {/* Room info header */}
+        <div className="px-4 py-2 bg-gray-800 border-b border-gray-700 flex items-center justify-between">
+          <div>
+            <span className="text-white font-medium">Room: {roomId}</span>
+            <span className="text-gray-400 text-sm ml-3">
+              {participants.length} participant{participants.length !== 1 ? 's' : ''}
+            </span>
+          </div>
+          <span className="text-gray-500 text-sm">Connected as {displayName}</span>
+        </div>
+
+        {/* Video grid */}
+        <div className="flex-1">
+          <VideoGrid
+            localStream={localStream}
+            remoteStreams={remoteStreams}
+            participants={participants}
+            displayName={displayName}
+            isVideoEnabled={isVideoEnabled}
+            isAudioEnabled={isAudioEnabled}
+            onToggleVideo={handleToggleVideo}
+            onToggleAudio={handleToggleAudio}
+            onHangUp={handleHangUp}
+            onPlayRemoteVideo={playRemoteVideo}
+          />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ConferenceRoom;

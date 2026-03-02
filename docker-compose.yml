@@ -1,0 +1,26 @@
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    ports:
+      - "8554:8554"   # RTSP
+      - "1935:1935"   # RTMP
+      - "8888:8888"   # HLS
+      - "8889:8889"   # WebRTC (WHEP signaling)
+      - "8189:8189/udp" # WebRTC ICE/UDP media
+      - "9997:9997"   # HTTP API
+    volumes:
+      - ./mediamtx/mediamtx.yml:/mediamtx.yml
+
+  mediasoup:
+    build: ./mediasoup-server
+    ports:
+      - "3001:3001"
+      - "10000-10100:10000-10100/udp"
+    environment:
+      - PORT=3001
+      - USE_SSL=false
+      - CORS_ORIGIN=http://localhost:3000
+      - MEDIASOUP_LISTEN_IP=0.0.0.0
+      - MEDIASOUP_ANNOUNCED_IP=127.0.0.1
+      - MEDIASOUP_MIN_PORT=10000
+      - MEDIASOUP_MAX_PORT=10100
