@@ -126,11 +126,18 @@ class MediasoupService {
       ]
     });
 
+    const audioLevelObserver = await router.createAudioLevelObserver({
+      maxEntries: 10,
+      threshold: -70,
+      interval: 500,
+    })
+
     this.routers.set(roomId, router);
 
     const room = {
       id: roomId,
       router: router,
+      audioLevelObserver,
       participants: new Map(),
       createdAt: new Date()
     };

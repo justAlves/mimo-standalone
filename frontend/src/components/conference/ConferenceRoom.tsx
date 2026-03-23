@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { VideoGrid } from './VideoGrid';
 import { useMediasoup } from '../../hooks/videoConference/useMediasoup';
+import { useTranscription } from '../../hooks/videoConference/useTranscription';
 
 interface ConferenceRoomProps {
   displayName: string;
@@ -11,10 +12,12 @@ interface ConferenceRoomProps {
 const ConferenceRoom: React.FC<ConferenceRoomProps> = ({ displayName, roomId, onLeave }) => {
   const [isVideoEnabled, setIsVideoEnabled] = useState(true);
   const [isAudioEnabled, setIsAudioEnabled] = useState(true);
+  const [isCaptionsEnabled, setIsCaptionsEnabled] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const hasJoined = useRef(false);
 
   const {
+    mediasoup,
     localStream,
     remoteStreams,
     participants,
@@ -23,6 +26,15 @@ const ConferenceRoom: React.FC<ConferenceRoomProps> = ({ displayName, roomId, on
     joinConference,
     hangUp,
   } = useMediasoup({ displayName, roomId });
+
+  const { transcripts, partials, preferredLanguage, setPreferredLanguage } = useTranscription({
+    socket: mediasoup?.getSocket() ?? null,
+    roomId,
+    participantId: mediasoup?.getParticipantId() ?? '',
+    displayName,
+    localStream,
+    enabled: isConnected,
+  });
 
   // Auto-join when component mounts
   useEffect(() => {
@@ -54,6 +66,10 @@ const ConferenceRoom: React.FC<ConferenceRoomProps> = ({ displayName, roomId, on
       }
     }
   }, [localStream]);
+
+  const handleToggleCaptions = useCallback(() => {
+    setIsCaptionsEnabled(prev => !prev);
+  }, []);
 
   const handleHangUp = useCallback(async () => {
     await hangUp();
@@ -107,8 +123,14 @@ const ConferenceRoom: React.FC<ConferenceRoomProps> = ({ displayName, roomId, on
             displayName={displayName}
             isVideoEnabled={isVideoEnabled}
             isAudioEnabled={isAudioEnabled}
+            isCaptionsEnabled={isCaptionsEnabled}
+            transcripts={transcripts}
+            partials={partials}
+            preferredLanguage={preferredLanguage}
+            onLanguageChange={setPreferredLanguage}
             onToggleVideo={handleToggleVideo}
             onToggleAudio={handleToggleAudio}
+            onToggleCaptions={handleToggleCaptions}
             onHangUp={handleHangUp}
             onPlayRemoteVideo={playRemoteVideo}
           />

@@ -5,8 +5,10 @@ const { createServer: createHttpsServer } = require('https');
 const fs = require('fs');
 const path = require('path');
 const { Server } = require('socket.io');
+const { WebSocket: WSClient, WebSocketServer } = require('ws');
 const cors = require('cors');
 const MediasoupService = require('./MediasoupService');
+const deepl = require('deepl-node')
 
 const app = express();
 
@@ -42,6 +44,9 @@ const io = new Server(server, {
 
 // Initialize mediasoup service
 const mediasoupService = new MediasoupService();
+
+// Initialize deepl
+const translator = new deepl.Translator(process.env.DEEPL_API_KEY || "")
 
 // Middleware
 app.use(cors({
@@ -305,6 +310,43 @@ app.post('/api/rooms/:roomId/close', async (req, res) => {
   }
 });
 
+// AssemblyAI WebSocket proxy
+const wss = new WebSocketServer({ noServer: true });
+
+server.prependListener('upgrade', (request, socket, head) => {
+  const pathname = new URL(request.url, 'http://localhost').pathname;
+  if (pathname !== '/transcript/ws') return;
+
+  const params = new URL(request.url, 'http://localhost').searchParams;
+  const assemblyUrl = `wss://streaming.assemblyai.com/v3/ws?${params.toString()}`;
+
+  console.log(`[Transcript] Proxying to AssemblyAI: ${assemblyUrl}`);
+
+  const assemblyWs = new WSClient(assemblyUrl, {
+    headers: { Authorization: process.env.ASSEMBLYAI_API_KEY },
+  });
+
+  assemblyWs.on('open', () => {
+    wss.handleUpgrade(request, socket, head, (clientWs) => {
+      clientWs.on('message', (data, isBinary) => {
+        if (assemblyWs.readyState === WSClient.OPEN) assemblyWs.send(data, { binary: isBinary });
+      });
+      assemblyWs.on('message', (data, isBinary) => {
+        if (clientWs.readyState === WSClient.OPEN) clientWs.send(data, { binary: isBinary });
+      });
+      clientWs.on('close', () => assemblyWs.close());
+      assemblyWs.on('close', () => {
+        if (clientWs.readyState === WSClient.OPEN) clientWs.close();
+      });
+    });
+  });
+
+  assemblyWs.on('error', (err) => {
+    console.error('[Transcript] AssemblyAI WS error:', err.message);
+    socket.destroy();
+  });
+});
+
 // Socket.IO connection handling
 io.on('connection', (socket) => {
   console.log(`Client connected: ${socket.id}`);
@@ -378,6 +420,28 @@ io.on('connection', (socket) => {
 
       // Create mediasoup room if it doesn't exist
       await mediasoupService.createRoom(roomId);
+
+      const room = mediasoupService.rooms.get(roomId)
+
+      if(room.audioLevelObserver && !room._observerListening){
+        room._observerListening = true;
+
+        room.audioLevelObserver.on('volumes', (volumes) => {
+          const speakers = volumes.map(({ producer, volume }) => {
+            const participant = room.participants.get(producer.appData.participantId);
+            return {
+              participantId: producer.appData.participantId,
+              displayName: participant?.displayName,
+              volume,
+            };
+          });
+          io.to(roomId).emit('speaking', { speakers })
+        });
+
+        room.audioLevelObserver.on('silence', () => {
+          io.to(roomId).emit('speaking', { speakers: [] })
+        });
+      }
 
       // Create or update participant with user session binding
       mediasoupService.createOrUpdateParticipant(roomId, participantId, userId, displayName, meetingId);
@@ -481,6 +545,15 @@ io.on('connection', (socket) => {
       });
 
       callback({ success: true, ...producer });
+
+      if (kind === 'audio') {
+        const room = mediasoupService.rooms.get(roomId);
+        if (room?.audioLevelObserver) {
+          const producerObj = mediasoupService.producers.get(producer.id);
+          await room.audioLevelObserver.addProducer({ producerId: producer.id });
+          console.log(`AudioLevelObserver: added producer ${producer.id}`);
+        }
+      }
 
     } catch (error) {
       console.error('Error creating producer:', error);
@@ -722,6 +795,53 @@ io.on('connection', (socket) => {
       callback({ success: false, error: error.message });
     }
   });
+
+// Set prefereed language
+socket.on('set-language', ({ language }) => {
+  socket.preferredLanguage = language || 'pt-BR';
+  console.log(`[Translation] ${socket.participantId} → ${socket.preferredLanguage}`);
+});
+
+
+socket.on('transcript', async (data) => {
+  const { roomId, participantId, displayName, text, isFinal, timestamp } = data;
+
+  const roomSockets = await io.in(roomId).fetchSockets();
+  const others = roomSockets.filter(s => s.id !== socket.id);
+
+  if (!isFinal) {
+    // Partials: repassa para outros sem tradução (muda rápido demais)
+    for (const target of others) {
+      target.emit('transcript', { participantId, displayName, text, isFinal, timestamp });
+    }
+    return;
+  }
+
+  // Finals: traduz para todos incluindo o próprio remetente
+  const allTargets = [...others, socket];
+  const deeplCodes = { 'pt-BR': 'PT-BR', 'en-US': 'EN-US', 'es': 'ES' };
+  const uniqueLangs = new Set(allTargets.map(s => s.preferredLanguage || 'pt-BR'));
+  const translations = {};
+
+  for (const lang of uniqueLangs) {
+    const code = deeplCodes[lang];
+    if (!code) { translations[lang] = text; continue; }
+    try {
+      const result = await translator.translateText(text, null, code);
+      translations[lang] = result.text;
+      console.log(`[Translation] ${lang}: "${result.text}"`);
+    } catch (err) {
+      console.error(`[Translation] Erro ao traduzir para ${lang}:`, err.message);
+      translations[lang] = text;
+    }
+  }
+
+  for (const target of allTargets) {
+    const lang = target.preferredLanguage || 'pt-BR';
+    target.emit('transcript', { participantId, displayName, text: translations[lang] ?? text, isFinal, timestamp });
+  }
+});
+
 
   // Chat message handling (if needed)
   socket.on('chat-message', (data) => {

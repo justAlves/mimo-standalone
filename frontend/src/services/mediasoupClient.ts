@@ -1359,6 +1359,10 @@ class MediasoupClientService {
     return this.participantId;
   }
 
+  getSocket(): Socket | null {
+    return this.socket;
+  }
+
   getDisplayName(): string {
     return this.displayName;
   }
