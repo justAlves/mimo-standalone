@@ -2,7 +2,9 @@ import React, { useRef, useEffect } from 'react';
 import { UsersIcon, VideoCameraIcon } from '@heroicons/react/24/outline';
 import { ParticipantCard } from './ParticipantCard';
 import { ControlBar } from './ControlBar';
+import { CaptionOverlay } from './CaptionOverlay';
 import type { ParticipantInfo } from '../../services/mediasoupClient';
+import type { TranscriptEntry } from '../../hooks/videoConference/useTranscription';
 
 interface VideoGridProps {
   localStream: MediaStream | null;
@@ -11,8 +13,14 @@ interface VideoGridProps {
   displayName: string;
   isVideoEnabled: boolean;
   isAudioEnabled: boolean;
+  isCaptionsEnabled: boolean;
+  transcripts: TranscriptEntry[];
+  partials: Map<string, string>;
+  preferredLanguage: string;
+  onLanguageChange: (lang: string) => void;
   onToggleVideo: () => void;
   onToggleAudio: () => void;
+  onToggleCaptions: () => void;
   onHangUp: () => void;
   onPlayRemoteVideo: (el: HTMLVideoElement, participantId: string) => Promise<void>;
 }
@@ -24,8 +32,14 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
   displayName,
   isVideoEnabled,
   isAudioEnabled,
+  isCaptionsEnabled,
+  transcripts,
+  partials,
+  preferredLanguage,
+  onLanguageChange,
   onToggleVideo,
   onToggleAudio,
+  onToggleCaptions,
   onHangUp,
   onPlayRemoteVideo,
 }) => {
@@ -55,7 +69,9 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
     'grid-cols-3';
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex h-full relative">
+      {/* Main area: video + controls */}
+      <div className="flex flex-col flex-1 min-w-0">
       {/* Video Grid */}
       <div className={`flex-1 grid ${gridCols} gap-3 p-4`}>
         {/* Local Video */}
@@ -117,10 +133,26 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
       <ControlBar
         isAudioEnabled={isAudioEnabled}
         isVideoEnabled={isVideoEnabled}
+        isCaptionsEnabled={isCaptionsEnabled}
         onToggleAudio={onToggleAudio}
         onToggleVideo={onToggleVideo}
+        onToggleCaptions={onToggleCaptions}
         onHangUp={onHangUp}
       />
+      </div>
+
+      {/* Captions Panel */}
+      {isCaptionsEnabled && (
+        <div className="w-72 flex-shrink-0">
+          <CaptionOverlay
+            transcripts={transcripts}
+            partials={partials}
+            participants={participants}
+            preferredLanguage={preferredLanguage}
+            onLanguageChange={onLanguageChange}
+          />
+        </div>
+      )}
     </div>
   );
 };

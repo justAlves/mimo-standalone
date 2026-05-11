@@ -4,16 +4,20 @@ import { MicrophoneIcon, VideoCameraIcon, PhoneXMarkIcon } from '@heroicons/reac
 interface ControlBarProps {
   isAudioEnabled: boolean;
   isVideoEnabled: boolean;
+  isCaptionsEnabled: boolean;
   onToggleAudio: () => void;
   onToggleVideo: () => void;
+  onToggleCaptions: () => void;
   onHangUp: () => void;
 }
 
 const ControlBarComponent: React.FC<ControlBarProps> = ({
   isAudioEnabled,
   isVideoEnabled,
+  isCaptionsEnabled,
   onToggleAudio,
   onToggleVideo,
+  onToggleCaptions,
   onHangUp,
 }) => {
   return (
@@ -53,6 +57,21 @@ const ControlBarComponent: React.FC<ControlBarProps> = ({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 16a1 1 0 001 1h8a1 1 0 001-1V8a1 1 0 00-1-1H6a1 1 0 00-1 1v8z" />
           </svg>
         )}
+      </button>
+
+      <button
+        onClick={onToggleCaptions}
+        className={`p-3 rounded-full transition-colors ${
+          isCaptionsEnabled
+            ? 'bg-blue-600 text-white hover:bg-blue-700'
+            : 'bg-gray-700 text-white hover:bg-gray-600'
+        }`}
+        title={isCaptionsEnabled ? 'Desativar legendas' : 'Ativar legendas'}
+      >
+        <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+            d="M7 8h10M7 12h6m-6 4h10M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z" />
+        </svg>
       </button>
 
       <button

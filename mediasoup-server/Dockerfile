@@ -14,7 +14,7 @@ RUN groupadd -r mediasoup && useradd -r -g mediasoup mediasoup
 
 COPY package*.json ./
 
-RUN npm install --omit=dev && npm cache clean --force
+RUN npm install && npm cache clean --force
 
 COPY src/ ./src/
 
@@ -24,11 +24,11 @@ USER mediasoup
 
 EXPOSE 3001
 
-ENV NODE_ENV=production
+ENV NODE_ENV=development
 ENV PORT=3001
 ENV USE_SSL=false
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD node -e "const http = require('http'); const options = { hostname: 'localhost', port: process.env.PORT || 3001, path: '/health', timeout: 3000 }; const req = http.request(options, (res) => { if (res.statusCode === 200) { process.exit(0); } else { process.exit(1); } }); req.on('error', () => process.exit(1)); req.end();"
 
-CMD ["node", "src/server.js"]
+CMD ["npm", "run", "dev"]
