@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import UserMenu from '../auth/UserMenu';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -9,7 +10,17 @@ const navItems = [
   { path: '/', label: 'Home' },
   { path: '/feeds', label: 'Camera Feeds' },
   { path: '/conference', label: 'Video Conference' },
+  { path: '/notifications/preferences', label: 'WhatsApp Preferences' },
+  { path: '/notifications/sandbox', label: 'WhatsApp Sandbox' },
 ];
+
+function isActivePath(currentPath: string, itemPath: string) {
+  if (itemPath.startsWith('/notifications/')) {
+    return currentPath.startsWith(itemPath);
+  }
+
+  return currentPath === itemPath;
+}
 
 const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const location = useLocation();
@@ -36,7 +47,7 @@ const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     key={item.path}
                     to={item.path}
                     className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                      location.pathname === item.path
+                      isActivePath(location.pathname, item.path)
                         ? 'bg-gray-900 text-white'
                         : 'text-gray-300 hover:bg-gray-700 hover:text-white'
                     }`}
@@ -47,9 +58,11 @@ const AppShell: React.FC<AppShellProps> = ({ children }) => {
               </div>
             </div>
 
-            {/* Status */}
-            <div className="text-xs text-gray-500">
-              Reference App v1.0
+            <div className="flex items-center gap-4">
+              <div className="hidden text-xs text-gray-500 lg:block">
+                Reference App v1.0
+              </div>
+              <UserMenu />
             </div>
           </div>
         </div>

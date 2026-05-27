@@ -138,6 +138,20 @@ npm start
 
 The app opens at `http://localhost:3000`.
 
+### WhatsApp notifications
+
+The standalone now includes a minimal authenticated WhatsApp notifications flow on top of `mediasoup-server`:
+
+- `http://localhost:3000/login`: Google sign-in entrypoint backed by Better Auth.
+- `http://localhost:3000/notifications/preferences`: protected page for WhatsApp notification preferences.
+- `http://localhost:3000/notifications/sandbox`: protected manual dispatch sandbox for the four contract events plus simple meeting history.
+
+The backend exposes the Better Auth routes under `/api/auth/*`, the contract endpoints under `/api/v1/*`, and keeps the existing mediasoup/socket routes intact.
+
+Google-only auth is still the primary browser flow. For local operator demos, you can map your Google account e-mail to a sender role with `ROLE_OVERRIDES_BY_EMAIL` in `mediasoup-server/.env` so the sandbox can call the manual dispatch endpoints without editing seed data.
+
+Operational setup details for Google OAuth, Evolution, local webhook replay, seeds, and test commands are in [docs/whatsapp-notifications-runbook.md](docs/whatsapp-notifications-runbook.md).
+
 ---
 
 ## Testing Camera Feeds
@@ -219,6 +233,8 @@ All frontend configuration is in `/Users/lucassilva/Desktop/UTIL/PROJECTS/mimo/m
 
 | Variable | Default | Description |
 |---|---|---|
+| `REACT_APP_API_BASE_URL` | `http://localhost:3001` | Base URL for `/api/v1/*` notification and session endpoints. |
+| `REACT_APP_AUTH_BASE_URL` | `http://localhost:3001` | Base URL used by the Better Auth client for `/api/auth/*`. |
 | `REACT_APP_MEDIAMTX_HLS_URL` | `http://localhost:8888` | Base URL for HLS stream playback. Playlist paths are appended as `/{stream-name}/index.m3u8`. |
 | `REACT_APP_MEDIAMTX_WEBRTC_URL` | `http://localhost:8889` | Base URL for WHEP WebRTC stream consumption. |
 | `REACT_APP_MEDIAMTX_API_URL` | `http://localhost:9997` | MediaMTX HTTP API for listing active streams and path metadata. |
@@ -240,6 +256,16 @@ The Mediasoup server also reads environment variables at startup (set via `docke
 |---|---|---|
 | `PORT` | `3001` | HTTP port for the signaling server. |
 | `CORS_ORIGIN` | `http://localhost:3000` | Allowed origin(s) for Socket.IO and Express CORS. |
+| `FRONTEND_URL` | `http://localhost:3000` | Frontend origin registered in `trustedOrigins` for Better Auth. |
+| `BETTER_AUTH_URL` | `http://localhost:3001` | Backend base URL used by Better Auth to build OAuth redirects. |
+| `BETTER_AUTH_SECRET` | `mimo-standalone-dev-secret` | Local auth secret. Replace outside dev. |
+| `GOOGLE_CLIENT_ID` | empty | Enables the Google-only Better Auth provider when set with the secret. |
+| `GOOGLE_CLIENT_SECRET` | empty | Google OAuth secret paired with the client ID. |
+| `ROLE_OVERRIDES_BY_EMAIL` | empty | Optional local mapping like `[REDACTED]@example.com:superuser` for sandbox/operator demos. |
+| `EVOLUTION_API_URL` | `http://localhost:8080` | Evolution API base URL for WhatsApp delivery. |
+| `EVOLUTION_API_KEY` | empty | Evolution API key. |
+| `EVOLUTION_INSTANCE` | `default` | Evolution instance used by the provider adapter. |
+| `WHATSAPP_WEBHOOK_SECRET` | `dev-webhook-secret` | HMAC secret for `/webhooks/whatsapp`. |
 | `USE_SSL` | `false` | Set to `true` to enable HTTPS with SSL certificates. |
 | `MEDIASOUP_LISTEN_IP` | `0.0.0.0` | IP that mediasoup workers bind to. |
 | `MEDIASOUP_ANNOUNCED_IP` | `127.0.0.1` | IP advertised in ICE candidates. Must be reachable by clients. |

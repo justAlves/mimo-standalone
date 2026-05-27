@@ -4,6 +4,10 @@
   "private": true,
   "dependencies": {
     "@heroicons/react": "^2.1.1",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
+    "better-auth": "^1.6.11",
     "hls.js": "^1.5.7",
     "mediasoup-client": "^3.7.16",
     "react": "^18.2.0",
@@ -15,6 +19,7 @@
     "web-vitals": "^2.1.4"
   },
   "devDependencies": {
+    "@types/jest": "^30.0.0",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
     "autoprefixer": "^10.4.16",

@@ -2,25 +2,91 @@ services:
   mediamtx:
     image: bluenviron/mediamtx:latest
     ports:
-      - "8554:8554"   # RTSP
-      - "1935:1935"   # RTMP
-      - "8888:8888"   # HLS
-      - "8889:8889"   # WebRTC (WHEP signaling)
+      - "8554:8554" # RTSP
+      - "1935:1935" # RTMP
+      - "8888:8888" # HLS
+      - "8889:8889" # WebRTC (WHEP signaling)
       - "8189:8189/udp" # WebRTC ICE/UDP media
-      - "9997:9997"   # HTTP API
+      - "9997:9997" # HTTP API
     volumes:
       - ./mediamtx/mediamtx.yml:/mediamtx.yml
 
+  evolution-postgres:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${EVOLUTION_POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${EVOLUTION_POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${EVOLUTION_POSTGRES_DB:-evogo}
+    ports:
+      - "${EVOLUTION_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - evolution-postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/evolution-init.sql:/docker-entrypoint-initdb.d/evolution-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${EVOLUTION_POSTGRES_USER:-postgres} -d ${EVOLUTION_POSTGRES_DB:-evogo}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  evolution-go:
+    image: evoapicloud/evolution-go:latest
+    restart: unless-stopped
+    depends_on:
+      evolution-postgres:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8080
+      CLIENT_NAME: ${EVOLUTION_CLIENT_NAME:-mimo-evolution}
+      GLOBAL_API_KEY: ${EVOLUTION_API_KEY:-change-me}
+      POSTGRES_AUTH_DB: postgresql://${EVOLUTION_POSTGRES_USER:-postgres}:${EVOLUTION_POSTGRES_PASSWORD:-postgres}@evolution-postgres:5432/evogo_auth?sslmode=disable
+      POSTGRES_USERS_DB: postgresql://${EVOLUTION_POSTGRES_USER:-postgres}:${EVOLUTION_POSTGRES_PASSWORD:-postgres}@evolution-postgres:5432/evogo_users?sslmode=disable
+      DATABASE_SAVE_MESSAGES: ${EVOLUTION_DATABASE_SAVE_MESSAGES:-false}
+      LOGTYPE: ${EVOLUTION_LOGTYPE:-console}
+      WADEBUG: ${EVOLUTION_WADEBUG:-ERROR}
+      WEBHOOK_URL: ${EVOLUTION_WEBHOOK_URL:-}
+    ports:
+      - "${EVOLUTION_PORT:-8080}:8080"
+
   mediasoup:
     build: ./mediasoup-server
+    user: "0:0"
+    restart: unless-stopped
+    depends_on:
+      evolution-go:
+        condition: service_started
     ports:
       - "3001:3001"
       - "10000-10100:10000-10100/udp"
     environment:
-      - PORT=3001
-      - USE_SSL=false
-      - CORS_ORIGIN=http://localhost:3000
-      - MEDIASOUP_LISTEN_IP=0.0.0.0
-      - MEDIASOUP_ANNOUNCED_IP=127.0.0.1
-      - MEDIASOUP_MIN_PORT=10000
-      - MEDIASOUP_MAX_PORT=10100
+      PORT: 3001
+      NODE_ENV: ${NODE_ENV:-production}
+      USE_SSL: ${USE_SSL:-false}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3001}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-mimo-standalone-dev-secret}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      DEFAULT_USER_ROLE: ${DEFAULT_USER_ROLE:-collaborator}
+      ROLE_OVERRIDES_BY_EMAIL: ${ROLE_OVERRIDES_BY_EMAIL:-}
+      DATABASE_URL: ${MEDIASOUP_DATABASE_URL:-postgresql://${EVOLUTION_POSTGRES_USER:-postgres}:${EVOLUTION_POSTGRES_PASSWORD:-postgres}@evolution-postgres:5432/mimo_app?sslmode=disable}
+      APP_DB_PATH: /app/data/local-store.json
+      MIMO_DATA_FILE: /app/data/local-store.json
+      ALLOW_TEST_AUTH_HEADERS: ${ALLOW_TEST_AUTH_HEADERS:-false}
+      TEST_AUTH_BYPASS: ${TEST_AUTH_BYPASS:-false}
+      EVOLUTION_API_URL: ${EVOLUTION_API_URL:-http://evolution-go:8080}
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:-change-me}
+      EVOLUTION_INSTANCE: ${EVOLUTION_INSTANCE:-default}
+      WHATSAPP_WEBHOOK_SECRET: ${WHATSAPP_WEBHOOK_SECRET:-dev-webhook-secret}
+      MEDIASOUP_LISTEN_IP: ${MEDIASOUP_LISTEN_IP:-0.0.0.0}
+      MEDIASOUP_ANNOUNCED_IP: ${MEDIASOUP_ANNOUNCED_IP:-127.0.0.1}
+      MEDIASOUP_FALLBACK_IP: ${MEDIASOUP_FALLBACK_IP:-127.0.0.1}
+      MEDIASOUP_MIN_PORT: ${MEDIASOUP_MIN_PORT:-10000}
+      MEDIASOUP_MAX_PORT: ${MEDIASOUP_MAX_PORT:-10100}
+    volumes:
+      - mediasoup-data:/app/data
+
+volumes:
+  evolution-postgres-data:
+  mediasoup-data:

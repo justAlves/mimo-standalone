@@ -79,7 +79,7 @@ const Home: React.FC = () => {
       </div>
 
       {/* Feature Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Link to="/feeds" className="block bg-gray-800 rounded-xl p-6 border border-gray-700 hover:border-blue-500 transition-colors group">
           <div className="w-12 h-12 bg-blue-600/20 rounded-lg flex items-center justify-center mb-4">
             <svg className="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -103,6 +103,18 @@ const Home: React.FC = () => {
           <p className="text-gray-400 mt-2 text-sm">
             Multi-participant video conferencing powered by Mediasoup SFU.
             Join a room, share your camera, and collaborate in real-time.
+          </p>
+        </Link>
+
+        <Link to="/notifications/preferences" className="block bg-gray-800 rounded-xl p-6 border border-gray-700 hover:border-amber-500 transition-colors group">
+          <div className="w-12 h-12 bg-amber-600/20 rounded-lg flex items-center justify-center mb-4">
+            <svg className="w-6 h-6 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-4l-4 4v-4z" />
+            </svg>
+          </div>
+          <h2 className="text-xl font-semibold text-white group-hover:text-amber-400 transition-colors">WhatsApp Notifications</h2>
+          <p className="text-gray-400 mt-2 text-sm">
+            Faça login com Google, edite preferências do contrato PT-BR e use a sandbox manual para invites, reminders, starting e cancelled.
           </p>
         </Link>
       </div>

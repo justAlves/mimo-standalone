@@ -1,0 +1,3 @@
+CREATE DATABASE evogo_auth;
+CREATE DATABASE evogo_users;
+CREATE DATABASE mimo_app;
