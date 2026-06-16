@@ -24,5 +24,5 @@ services:
       - MEDIASOUP_ANNOUNCED_IP=127.0.0.1
       - MEDIASOUP_MIN_PORT=10000
       - MEDIASOUP_MAX_PORT=10100
-      - ASSEMBLYAI_API_KEY=input-your-key-here
-      - DEEPL_API_KEY=input-your-key-here
+      - ASSEMBLYAI_API_KEY=dd3573f6e2824f23aa4a30e25386660c
+      - DEEPL_API_KEY=392568fb-9ddd-4925-aab3-8b2c7e8d3024:fx

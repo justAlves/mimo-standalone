@@ -72,16 +72,26 @@ export const useTranscription = ({
         const source = audioContext.createMediaStreamSource(localStream);
         sourceRef.current = source;
 
-        const processor = audioContext.createScriptProcessor(4096, 1, 1);
+        const processor = audioContext.createScriptProcessor(config.transcriptionBufferSize, 1, 1);
         processorRef.current = processor;
+
+        // AssemblyAI requires chunks between 50ms–1000ms.
+        // Accumulate samples until we have at least 50ms worth before sending.
+        const minSamples = Math.ceil(sampleRate * 0.05);
+        let accumulator: number[] = [];
 
         processor.onaudioprocess = (e) => {
           if (ws.readyState !== WebSocket.OPEN) return;
           const float32 = e.inputBuffer.getChannelData(0);
-          const int16 = new Int16Array(float32.length);
           for (let i = 0; i < float32.length; i++) {
-            int16[i] = Math.max(-32768, Math.min(32767, float32[i] * 32768));
+            accumulator.push(float32[i]);
           }
+          if (accumulator.length < minSamples) return;
+          const int16 = new Int16Array(accumulator.length);
+          for (let i = 0; i < accumulator.length; i++) {
+            int16[i] = Math.max(-32768, Math.min(32767, accumulator[i] * 32768));
+          }
+          accumulator = [];
           ws.send(int16.buffer);
         };
 
@@ -131,7 +141,7 @@ export const useTranscription = ({
     } catch (error) {
       console.error('Error starting transcription:', error);
     }
-  }, [localStream, socket, roomId, participantId, displayName, isTranscribing, stop]);
+  }, [localStream, socket, roomId, participantId, displayName, isTranscribing, stop, preferredLanguage]);
 
   // Recebe transcrições dos outros participantes
   useEffect(() => {

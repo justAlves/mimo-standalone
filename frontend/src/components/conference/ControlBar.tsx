@@ -5,9 +5,11 @@ interface ControlBarProps {
   isAudioEnabled: boolean;
   isVideoEnabled: boolean;
   isCaptionsEnabled: boolean;
+  isCCEnabled: boolean;
   onToggleAudio: () => void;
   onToggleVideo: () => void;
   onToggleCaptions: () => void;
+  onToggleCC: () => void;
   onHangUp: () => void;
 }
 
@@ -15,9 +17,11 @@ const ControlBarComponent: React.FC<ControlBarProps> = ({
   isAudioEnabled,
   isVideoEnabled,
   isCaptionsEnabled,
+  isCCEnabled,
   onToggleAudio,
   onToggleVideo,
   onToggleCaptions,
+  onToggleCC,
   onHangUp,
 }) => {
   return (
@@ -72,6 +76,18 @@ const ControlBarComponent: React.FC<ControlBarProps> = ({
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
             d="M7 8h10M7 12h6m-6 4h10M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z" />
         </svg>
+      </button>
+
+      <button
+        onClick={onToggleCC}
+        className={`p-3 rounded-full transition-colors ${
+          isCCEnabled
+            ? 'bg-green-600 text-white hover:bg-green-700'
+            : 'bg-gray-700 text-white hover:bg-gray-600'
+        }`}
+        title={isCCEnabled ? 'Desativar CC' : 'Ativar CC (legenda no vídeo)'}
+      >
+        <span className="text-xs font-bold tracking-tight leading-none">CC</span>
       </button>
 
       <button

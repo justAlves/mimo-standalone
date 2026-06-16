@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { UsersIcon, VideoCameraIcon } from '@heroicons/react/24/outline';
 import { ParticipantCard } from './ParticipantCard';
 import { ControlBar } from './ControlBar';
@@ -11,9 +11,11 @@ interface VideoGridProps {
   remoteStreams: Map<string, MediaStream>;
   participants: ParticipantInfo[];
   displayName: string;
+  localParticipantId: string;
   isVideoEnabled: boolean;
   isAudioEnabled: boolean;
   isCaptionsEnabled: boolean;
+  isCCEnabled: boolean;
   transcripts: TranscriptEntry[];
   partials: Map<string, string>;
   preferredLanguage: string;
@@ -21,8 +23,24 @@ interface VideoGridProps {
   onToggleVideo: () => void;
   onToggleAudio: () => void;
   onToggleCaptions: () => void;
+  onToggleCC: () => void;
   onHangUp: () => void;
   onPlayRemoteVideo: (el: HTMLVideoElement, participantId: string) => Promise<void>;
+}
+
+const CC_LINGER_MS = 4000;
+
+function getCCText(
+  pid: string,
+  partials: Map<string, string>,
+  transcripts: TranscriptEntry[],
+  now: number,
+): string | undefined {
+  const partial = partials.get(pid);
+  if (partial) return partial;
+  const last = [...transcripts].reverse().find(t => t.participantId === pid);
+  if (last && now - last.timestamp < CC_LINGER_MS) return last.text;
+  return undefined;
 }
 
 export const VideoGrid: React.FC<VideoGridProps> = ({
@@ -30,9 +48,11 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
   remoteStreams,
   participants,
   displayName,
+  localParticipantId,
   isVideoEnabled,
   isAudioEnabled,
   isCaptionsEnabled,
+  isCCEnabled,
   transcripts,
   partials,
   preferredLanguage,
@@ -40,10 +60,18 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
   onToggleVideo,
   onToggleAudio,
   onToggleCaptions,
+  onToggleCC,
   onHangUp,
   onPlayRemoteVideo,
 }) => {
   const localVideoRef = useRef<HTMLVideoElement>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!isCCEnabled) return;
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [isCCEnabled]);
 
   // Assign local stream to video element
   useEffect(() => {
@@ -72,6 +100,22 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
     <div className="flex h-full relative">
       {/* Main area: video + controls */}
       <div className="flex flex-col flex-1 min-w-0">
+      {/* CC language selector */}
+      {isCCEnabled && (
+        <div className="flex items-center gap-2 px-4 py-1.5 bg-gray-800 border-b border-gray-700">
+          <span className="text-xs text-gray-400">CC language:</span>
+          <select
+            value={preferredLanguage}
+            onChange={e => onLanguageChange(e.target.value)}
+            className="text-xs bg-gray-700 text-gray-200 border border-gray-600 rounded px-1.5 py-0.5 cursor-pointer"
+          >
+            <option value="pt-BR">PT-BR</option>
+            <option value="en-US">EN-US</option>
+            <option value="es">ES</option>
+          </select>
+        </div>
+      )}
+
       {/* Video Grid */}
       <div className={`flex-1 grid ${gridCols} gap-3 p-4`}>
         {/* Local Video */}
@@ -100,6 +144,17 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
               <span className="font-medium">{displayName} (You)</span>
               {!isAudioEnabled && <span className="ml-1 text-red-400">Muted</span>}
             </div>
+
+            {isCCEnabled && (() => {
+              const text = getCCText(localParticipantId, partials, transcripts, now);
+              return text ? (
+                <div className="absolute bottom-10 left-0 right-0 px-3 flex justify-center pointer-events-none">
+                  <p className="text-sm text-yellow-400 bg-black/75 px-3 py-1.5 rounded text-center leading-snug max-w-full backdrop-blur-sm font-medium">
+                    {text}
+                  </p>
+                </div>
+              ) : null;
+            })()}
           </div>
         )}
 
@@ -112,6 +167,7 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
               participantId={participantId}
               stream={stream}
               displayName={participant?.displayName || participantId}
+              ccText={isCCEnabled ? getCCText(participantId, partials, transcripts, now) : undefined}
               onPlayVideo={onPlayRemoteVideo}
             />
           );
@@ -134,9 +190,11 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
         isAudioEnabled={isAudioEnabled}
         isVideoEnabled={isVideoEnabled}
         isCaptionsEnabled={isCaptionsEnabled}
+        isCCEnabled={isCCEnabled}
         onToggleAudio={onToggleAudio}
         onToggleVideo={onToggleVideo}
         onToggleCaptions={onToggleCaptions}
+        onToggleCC={onToggleCC}
         onHangUp={onHangUp}
       />
       </div>

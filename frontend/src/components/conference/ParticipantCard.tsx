@@ -4,6 +4,7 @@ interface ParticipantCardProps {
   participantId: string;
   stream: MediaStream;
   displayName: string;
+  ccText?: string;
   onPlayVideo: (el: HTMLVideoElement, participantId: string) => Promise<void>;
 }
 
@@ -11,6 +12,7 @@ const ParticipantCardComponent: React.FC<ParticipantCardProps> = ({
   participantId,
   stream,
   displayName,
+  ccText,
   onPlayVideo,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -51,6 +53,14 @@ const ParticipantCardComponent: React.FC<ParticipantCardProps> = ({
       <div className="absolute bottom-2 left-2 text-xs text-white bg-black/60 px-2 py-1 rounded-lg backdrop-blur-sm">
         <span className="font-medium">{displayName}</span>
       </div>
+
+      {ccText && (
+        <div className="absolute bottom-10 left-0 right-0 px-3 flex justify-center pointer-events-none">
+          <p className="text-sm text-yellow-400 bg-black/75 px-3 py-1.5 rounded text-center leading-snug max-w-full backdrop-blur-sm font-medium">
+            {ccText}
+          </p>
+        </div>
+      )}
     </div>
   );
 };
@@ -59,6 +69,7 @@ export const ParticipantCard = React.memo(ParticipantCardComponent, (prev, next)
   return (
     prev.participantId === next.participantId &&
     prev.stream?.id === next.stream?.id &&
-    prev.displayName === next.displayName
+    prev.displayName === next.displayName &&
+    prev.ccText === next.ccText
   );
 });

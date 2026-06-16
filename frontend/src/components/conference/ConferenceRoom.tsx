@@ -13,6 +13,7 @@ const ConferenceRoom: React.FC<ConferenceRoomProps> = ({ displayName, roomId, on
   const [isVideoEnabled, setIsVideoEnabled] = useState(true);
   const [isAudioEnabled, setIsAudioEnabled] = useState(true);
   const [isCaptionsEnabled, setIsCaptionsEnabled] = useState(false);
+  const [isCCEnabled, setIsCCEnabled] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const hasJoined = useRef(false);
 
@@ -71,6 +72,10 @@ const ConferenceRoom: React.FC<ConferenceRoomProps> = ({ displayName, roomId, on
     setIsCaptionsEnabled(prev => !prev);
   }, []);
 
+  const handleToggleCC = useCallback(() => {
+    setIsCCEnabled(prev => !prev);
+  }, []);
+
   const handleHangUp = useCallback(async () => {
     await hangUp();
     onLeave();
@@ -121,9 +126,11 @@ const ConferenceRoom: React.FC<ConferenceRoomProps> = ({ displayName, roomId, on
             remoteStreams={remoteStreams}
             participants={participants}
             displayName={displayName}
+            localParticipantId={mediasoup?.getParticipantId() ?? ''}
             isVideoEnabled={isVideoEnabled}
             isAudioEnabled={isAudioEnabled}
             isCaptionsEnabled={isCaptionsEnabled}
+            isCCEnabled={isCCEnabled}
             transcripts={transcripts}
             partials={partials}
             preferredLanguage={preferredLanguage}
@@ -131,6 +138,7 @@ const ConferenceRoom: React.FC<ConferenceRoomProps> = ({ displayName, roomId, on
             onToggleVideo={handleToggleVideo}
             onToggleAudio={handleToggleAudio}
             onToggleCaptions={handleToggleCaptions}
+            onToggleCC={handleToggleCC}
             onHangUp={handleHangUp}
             onPlayRemoteVideo={playRemoteVideo}
           />
