@@ -283,31 +283,84 @@ app.post('/api/rooms/:roomId/close', async (req, res) => {
   console.log(`Received request to close room: ${roomId}`);
 
   try {
-    // Check if room exists
     const room = mediasoupService.rooms.get(roomId);
     if (!room) {
       console.log(`Room ${roomId} not found, may already be closed`);
       return res.json({ success: true, message: 'Room not found or already closed' });
     }
 
-    // Broadcast meeting-ended event to all participants in the room
+    // Broadcast meeting-ended event before closing
     io.to(roomId).emit('meeting-ended', {
       roomId,
       reason: 'meeting-ended-by-host',
       timestamp: new Date().toISOString()
     });
 
-    console.log(`Broadcasted meeting-ended event to room ${roomId}`);
-
-    // Use existing closeRoom method to clean up all resources
+    // closeRoom stops recordings and kicks off transcription async
     await mediasoupService.closeRoom(roomId);
 
-    console.log(`Room ${roomId} closed successfully`);
-    res.json({ success: true, message: 'Room closed and all participants notified' });
+    console.log(`Room ${roomId} closed. Transcription processing in background.`);
+    res.json({ success: true, message: 'Room closed. Transcription processing in background.' });
   } catch (error) {
     console.error(`Error closing room ${roomId}:`, error);
     res.status(500).json({ success: false, error: error.message });
   }
+});
+
+const fss = require('fs');
+const pathh = require('path');
+
+function readTranscriptionsDir() {
+  const dir = pathh.join(process.cwd(), 'transcriptions');
+  if (!fss.existsSync(dir)) return [];
+  return fss.readdirSync(dir)
+    .filter(f => f.endsWith('.json'))
+    .map(f => {
+      try {
+        return JSON.parse(fss.readFileSync(pathh.join(dir, f), 'utf8'));
+      } catch { return null; }
+    })
+    .filter(Boolean);
+}
+
+function latestForRoom(roomId) {
+  const all = readTranscriptionsDir().filter(d => d.roomId === roomId);
+  if (!all.length) return null;
+  return all.sort((a, b) => new Date(b.recordedAt) - new Date(a.recordedAt))[0];
+}
+
+// List all saved transcriptions (one entry per session, newest first)
+app.get('/api/transcriptions', (req, res) => {
+  try {
+    const list = readTranscriptionsDir()
+      .map(data => ({
+        roomId: data.roomId,
+        recordedAt: data.recordedAt,
+        finalizedAt: data.finalizedAt,
+        participants: data.participants,
+        durationSeconds: data.transcript?.audio_duration ?? null,
+        textPreview: (data.transcript?.text ?? '').slice(0, 120),
+      }))
+      .sort((a, b) => new Date(b.recordedAt) - new Date(a.recordedAt));
+    res.json(list);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Fetch latest transcription for a room (poll after meeting ends)
+app.get('/api/transcriptions/:roomId', (req, res) => {
+  const { roomId } = req.params;
+
+  // In-memory: only present for the current/most-recent session
+  const inMemory = mediasoupService.getTranscription(roomId);
+  if (inMemory) return res.json({ status: 'completed', ...inMemory });
+
+  // Fall back to most recent saved file for this roomId
+  const saved = latestForRoom(roomId);
+  if (saved) return res.json({ status: 'completed', ...saved });
+
+  res.json({ status: 'processing' });
 });
 
 // AssemblyAI WebSocket proxy

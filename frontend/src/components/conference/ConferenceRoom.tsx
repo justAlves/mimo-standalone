@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { VideoGrid } from './VideoGrid';
 import { useMediasoup } from '../../hooks/videoConference/useMediasoup';
 import { useTranscription } from '../../hooks/videoConference/useTranscription';
+import { usePostMeetingTranscription } from '../../hooks/videoConference/usePostMeetingTranscription';
 
 interface ConferenceRoomProps {
   displayName: string;
@@ -36,6 +37,8 @@ const ConferenceRoom: React.FC<ConferenceRoomProps> = ({ displayName, roomId, on
     localStream,
     enabled: isConnected,
   });
+
+  const { state: transcriptionState, startPolling, stopPolling, downloadTranscript } = usePostMeetingTranscription(roomId);
 
   // Auto-join when component mounts
   useEffect(() => {
@@ -77,9 +80,27 @@ const ConferenceRoom: React.FC<ConferenceRoomProps> = ({ displayName, roomId, on
   }, []);
 
   const handleHangUp = useCallback(async () => {
+    const isLast = participants.length <= 1;
     await hangUp();
-    onLeave();
-  }, [hangUp, onLeave]);
+    if (isLast) {
+      startPolling();
+    } else {
+      onLeave();
+    }
+  }, [hangUp, startPolling, onLeave, participants]);
+
+  // When host closes the room, meeting is definitively over — all can poll
+  useEffect(() => {
+    const socket = mediasoup?.getSocket();
+    if (!socket) return;
+    const handler = () => { hangUp().then(() => startPolling()); };
+    socket.on('meeting-ended', handler);
+    return () => { socket.off('meeting-ended', handler); };
+  }, [mediasoup, hangUp, startPolling]);
+
+  useEffect(() => {
+    return () => stopPolling();
+  }, [stopPolling]);
 
   if (joinError) {
     return (
@@ -89,6 +110,47 @@ const ConferenceRoom: React.FC<ConferenceRoomProps> = ({ displayName, roomId, on
           <button onClick={onLeave} className="px-4 py-2 bg-gray-700 text-white rounded hover:bg-gray-600">
             Go Back
           </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (transcriptionState.phase !== 'idle') {
+    return (
+      <div className="h-[calc(100vh-64px)] bg-gray-900 flex items-center justify-center">
+        <div className="text-center max-w-md">
+          {transcriptionState.phase === 'processing' && (
+            <>
+              <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
+              <p className="text-white text-lg mb-2">Processando transcrição...</p>
+              <p className="text-gray-400 text-sm">Isso pode levar alguns minutos dependendo da duração da reunião.</p>
+            </>
+          )}
+          {transcriptionState.phase === 'completed' && (
+            <>
+              <div className="text-green-400 text-5xl mb-4">✓</div>
+              <p className="text-white text-lg mb-4">Transcrição pronta!</p>
+              <div className="flex gap-3 justify-center">
+                <button
+                  onClick={() => downloadTranscript(transcriptionState.result)}
+                  className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-500"
+                >
+                  Baixar transcrição
+                </button>
+                <button onClick={onLeave} className="px-4 py-2 bg-gray-700 text-white rounded hover:bg-gray-600">
+                  Sair
+                </button>
+              </div>
+            </>
+          )}
+          {transcriptionState.phase === 'error' && (
+            <>
+              <p className="text-red-400 text-lg mb-4">Erro na transcrição: {transcriptionState.message}</p>
+              <button onClick={onLeave} className="px-4 py-2 bg-gray-700 text-white rounded hover:bg-gray-600">
+                Sair
+              </button>
+            </>
+          )}
         </div>
       </div>
     );

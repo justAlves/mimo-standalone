@@ -9,6 +9,7 @@ const navItems = [
   { path: '/', label: 'Home' },
   { path: '/feeds', label: 'Camera Feeds' },
   { path: '/conference', label: 'Video Conference' },
+  { path: '/transcriptions', label: 'Transcrições' },
 ];
 
 const AppShell: React.FC<AppShellProps> = ({ children }) => {

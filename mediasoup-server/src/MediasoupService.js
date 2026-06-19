@@ -1,4 +1,5 @@
 const mediasoup = require('mediasoup');
+const RoomRecorder = require('./RoomRecorder');
 
 class MediasoupService {
   constructor() {
@@ -8,6 +9,8 @@ class MediasoupService {
     this.producers = new Map();
     this.consumers = new Map();
     this.rooms = new Map();
+    this.recorders = new Map();      // roomId -> RoomRecorder
+    this.transcriptions = new Map(); // roomId -> transcription result
   }
 
   async init() {
@@ -143,8 +146,14 @@ class MediasoupService {
     };
 
     this.rooms.set(roomId, room);
-    console.log(`Room ${roomId} created`);
 
+    const recorder = new RoomRecorder(roomId, router);
+    this.recorders.set(roomId, recorder);
+
+    // Clear stale transcription so new session polling doesn't return old result
+    this.transcriptions.delete(roomId);
+
+    console.log(`Room ${roomId} created`);
     return room;
   }
 
@@ -347,6 +356,15 @@ class MediasoupService {
       }
       participant.producers.set(kind, producer);
       console.log(`✅ Added producer to participant ${participantId} (${participant.displayName})`);
+
+      // Start recording this participant's audio
+      if (kind === 'audio') {
+        const recorder = this.recorders.get(roomId);
+        if (recorder) {
+          recorder.addParticipant(participantId, participant.displayName, producer)
+            .catch(err => console.error(`[Recorder] addParticipant error:`, err.message));
+        }
+      }
     }
 
     console.log(`Producer ${producer.id} created with simulcast support`);
@@ -679,6 +697,10 @@ class MediasoupService {
       }
     });
 
+    // Stop recording this participant
+    const recorder = this.recorders.get(roomId);
+    if (recorder) recorder.removeParticipant(participantId);
+
     // Remove from room
     room.participants.delete(participantId);
 
@@ -744,7 +766,7 @@ class MediasoupService {
     const room = this.rooms.get(roomId);
     if (!room) return;
 
-    // Remove all participants
+    // Remove all participants (stops their recordings too)
     for (const participantId of room.participants.keys()) {
       await this.removeParticipant(roomId, participantId);
     }
@@ -758,6 +780,42 @@ class MediasoupService {
 
     this.rooms.delete(roomId);
     console.log(`Room ${roomId} closed`);
+
+    // Kick off transcription async — fires regardless of how the room closed
+    this._finalizeRecording(roomId);
+  }
+
+  _finalizeRecording(roomId) {
+    const recorder = this.recorders.get(roomId);
+    if (!recorder) return;
+
+    this.recorders.delete(roomId);
+
+    recorder.finalize(process.env.ASSEMBLYAI_API_KEY)
+      .then(result => {
+        if (result) {
+          this.transcriptions.set(roomId, result);
+          console.log(`[Recorder] Transcription stored for room ${roomId}`);
+        }
+      })
+      .catch(err => console.error(`[Recorder] Finalization failed for room ${roomId}:`, err.message));
+  }
+
+  // Called by the explicit close endpoint — room may still be open (participants present)
+  async finalizeRoomRecording(roomId) {
+    // closeRoom already triggers _finalizeRecording, so this is a no-op if room was
+    // already closed. If called before closeRoom (explicit host close), delegate there.
+    const room = this.rooms.get(roomId);
+    if (room) {
+      // Room still open — closeRoom will handle finalization
+      return;
+    }
+    // Room already closed — check if transcription is pending
+    this._finalizeRecording(roomId);
+  }
+
+  getTranscription(roomId) {
+    return this.transcriptions.get(roomId) || null;
   }
 
   getRoomParticipants(roomId) {

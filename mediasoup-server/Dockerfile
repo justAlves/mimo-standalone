@@ -6,6 +6,7 @@ RUN apt-get update && apt-get install -y \
     build-essential \
     gcc \
     g++ \
+    ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -18,7 +19,7 @@ RUN npm install && npm cache clean --force
 
 COPY src/ ./src/
 
-RUN chown -R mediasoup:mediasoup /app
+RUN mkdir -p /app/recordings /app/transcriptions && chown -R mediasoup:mediasoup /app
 
 USER mediasoup
 
